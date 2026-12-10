@@ -184,7 +184,7 @@
 /* Stuck to the bottom, grows upward. Height is capped to the room BELOW the name
    (name aspect 0.1176 h/w) so it never touches the "Mohib Ali Altaf" SVG; pinned
    left on wide desktop and drifting to centered as the viewport narrows (centered
-   at/below ~1000px). In About it simply drops away — the centered stack shows its
+   at/below ~900px). In About it simply drops away — the centered stack shows its
    own portrait (.stackPhoto). */
 .photo {
   position: absolute;
@@ -203,7 +203,7 @@
      into a variable because the intro needs to measure from it (see --in-x1). */
   --photo-left: max(
     var(--p),
-    (100vw - var(--pw)) / 2 - min((100vw - var(--pw)) / 2, max(0px, 100vw - 1000px))
+    (100vw - var(--pw)) / 2 - min((100vw - var(--pw)) / 2, max(0px, 100vw - 900px))
   );
   left: var(--photo-left);
   /* Nudged 25px down so the bottom edge crops under the viewport. The intro pins the
@@ -401,6 +401,10 @@
   width: min(clamp(150px, 19vw, 280px), 32vh);
   height: auto;
   aspect-ratio: 1080 / 1048;
+  /* The portrait settles 16px narrower about its centre, which frees ~8px under
+     it. Pull the heading up by that much so, once settled, portrait to heading
+     matches heading to bio. */
+  margin-bottom: -8px;
   visibility: hidden;
   user-select: none;
 }
@@ -453,7 +457,9 @@
 }
 .bio {
   margin: 0;
-  width: min(90vw, 640px);
+  /* 720px keeps the long bio to ~9 lines on desktop, so the column still fits
+     short laptop screens (1366x768). Phones and tablets stay at 90vw. */
+  width: min(90vw, 720px);
   font-weight: 600;
   font-size: clamp(14px, 1.3vw, 18px);
   line-height: 1.5;
@@ -464,6 +470,22 @@
 }
 .stage[data-view="about"][data-phase="final"] .bio {
   opacity: 1;
+}
+/* The magazine link in the bio. The About stack ignores the pointer (so it never
+   blocks anything when hidden), so the link opts back in, on About only. */
+.bio a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease;
+}
+.stage[data-view="about"] .bio a {
+  pointer-events: auto;
+}
+.bio a:hover,
+.bio a:focus-visible {
+  color: var(--brand-pink);
 }
 
 /* Divider between two segments. Full height and white, because the pill has no
@@ -955,5 +977,8 @@
     --c-photo-w: min(69vw, 260px, (100vh - 2 * var(--p) - var(--cnh) - var(--cg1) - var(--cg2) - var(--c-rows)) / var(--photo-ar));
   }
   .cPill { gap: 10px; }
+  /* Phone number above the email on phones (desktop keeps email first). */
+  .contact .cPhone { order: 1; }
+  .contact .cEmail { order: 2; }
 
 }

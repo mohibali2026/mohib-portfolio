@@ -9,8 +9,17 @@ const HEADING = "Crafting experiences\nacross pixels, light & words";
 const HEADING_LABEL = "Crafting experiences across pixels, light & words";
 // Two-tone heading: "Crafting experiences across" is white, the rest is pink.
 const HEADING_SPLIT = HEADING.indexOf(" pixels");
-const BIO =
-  "With 9+ years of experience, Mohib has led product and creative work across e-commerce, humanitarian technology, and editorial media. He is the founder of Bibin Photography Magazine, and his photographic work has been exhibited across four countries. A designer, art photographer, and poet, from Afghanistan, based in Istanbul.";
+// Bio as plain text plus linked names. Each link opens in a new tab.
+type BioPart = string | { text: string; href: string };
+const BIO: BioPart[] = [
+  "A designer, fine art photographer, and poet from Afghanistan, based in Istanbul, Türkiye. With 9+ years of experience across e-commerce, humanitarian technology, and editorial media, he serves as Creative Lead and Product Manager at ",
+  { text: "Aseel", href: "https://aseelapp.com/mohib" },
+  " and is the founder of ",
+  { text: "Bibin Photography Magazine", href: "https://bibinmagazine.com/" },
+  ". Formerly a journalist and photojournalist at ",
+  { text: "Khaama Press News Agency", href: "https://www.khaama.com/persian/archives/author/mohib" },
+  ", his photographic work has been exhibited internationally and featured in international publications.",
+];
 
 // How much the About photo settles (shrinks) once the bio has finished appearing.
 const SETTLE_PX = 16;
@@ -169,9 +178,10 @@ export default function MohibPage() {
     return () => window.removeEventListener("wheel", onWheel);
   }, [isMobile, goSection]);
 
-  // Phones: a vertical swipe steps through the same stack the wheel does.
+  // Touch screens (phones AND tablets, e.g. an iPad in landscape is wider than the
+  // phone breakpoint): a vertical swipe steps through the same stack the wheel
+  // does. Mice and trackpads never fire touch events, so this is safe everywhere.
   useEffect(() => {
-    if (!isMobile) return;
     let y0: number | null = null;
     const onStart = (e: TouchEvent) => {
       y0 = e.touches[0]?.clientY ?? null;
@@ -188,7 +198,7 @@ export default function MohibPage() {
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchend", onEnd);
     };
-  }, [isMobile, goSection]);
+  }, [goSection]);
 
   // Sequence: arriving at About from Home, the hero photo travels up and the heading
   // types itself out centred; when typing finishes we flip to 'final' (the portrait's
@@ -251,6 +261,11 @@ export default function MohibPage() {
     if (!photo || !slot) return;
     const hw = photo.offsetWidth;
     if (!hw) return; // not laid out yet
+    // Measure every rect against the stage itself, not the screen. On iPhone
+    // Safari the fixed stage can sit offset from the viewport while the toolbar
+    // moves, and offsetLeft/Top (the photo's base) are stage-relative.
+    const frame = (photo.offsetParent as HTMLElement | null)?.getBoundingClientRect();
+    const fx = frame?.left ?? 0, fy = frame?.top ?? 0;
     const r = slot.getBoundingClientRect();
     // Measure the slot's RESTING position: if .aboutStack is ever mid-transform,
     // subtract it, so a recompute fired mid-animation can't store a displaced
@@ -265,8 +280,8 @@ export default function MohibPage() {
         sy = m.m42;
       }
     }
-    const dx = r.left - sx - photo.offsetLeft;
-    const dy = r.top - sy - photo.offsetTop;
+    const dx = r.left - fx - sx - photo.offsetLeft;
+    const dy = r.top - fy - sy - photo.offsetTop;
     photo.style.setProperty(
       "--about-transform",
       `translate(${dx}px, ${dy}px) scale(${r.width / hw})`
@@ -288,7 +303,7 @@ export default function MohibPage() {
       const c = cs.getBoundingClientRect();
       photo.style.setProperty(
         "--contact-transform",
-        `translate(${c.left - photo.offsetLeft}px, ${c.top - photo.offsetTop}px) scale(${c.width / hw})`
+        `translate(${c.left - fx - photo.offsetLeft}px, ${c.top - fy - photo.offsetTop}px) scale(${c.width / hw})`
       );
     }
   }, []);
@@ -296,10 +311,23 @@ export default function MohibPage() {
   useEffect(() => {
     computeMorph();
     window.addEventListener("resize", computeMorph);
+    // iPhone Safari can change the page height (toolbar showing or hiding)
+    // without a window resize event, which left the portrait landing ~70px off
+    // its slot. Watch the stage and the About column directly instead.
+    const ro = new ResizeObserver(() => computeMorph());
+    const photo = photoRef.current;
+    const stage = photo?.offsetParent;
+    if (stage) ro.observe(stage);
+    if (slotRef.current?.parentElement) ro.observe(slotRef.current.parentElement);
+    window.visualViewport?.addEventListener("resize", computeMorph);
     // The heading height (hence the landing slot) settles once the webfont
-    // loads — recompute then so the portrait lands exactly on it.
+    // loads, so recompute then too.
     document.fonts?.ready?.then(computeMorph);
-    return () => window.removeEventListener("resize", computeMorph);
+    return () => {
+      window.removeEventListener("resize", computeMorph);
+      window.visualViewport?.removeEventListener("resize", computeMorph);
+      ro.disconnect();
+    };
   }, [computeMorph]);
 
   // Keep the landing exact across view/breakpoint changes.
@@ -364,7 +392,23 @@ export default function MohibPage() {
               <span className={styles.untyped}>{HEADING.slice(revealCount)}</span>
             </span>
           </h2>
-          <p className={styles.bio}>{BIO}</p>
+          <p className={styles.bio}>
+            {BIO.map((part, i) =>
+              typeof part === "string" ? (
+                <span key={i}>{part}</span>
+              ) : (
+                <a
+                  key={i}
+                  href={part.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  tabIndex={view === "about" ? 0 : -1}
+                >
+                  {part.text}
+                </a>
+              )
+            )}
+          </p>
         </div>
 
         {/* Socials — bottom-left on About AND Contact (one pill that stays put; on

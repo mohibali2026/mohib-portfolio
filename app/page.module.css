@@ -1,0 +1,959 @@
+/* Own scroll container (isolated from the site's body-scroll quirks). */
+.root {
+  /* Brand palette — defined once and used across every view so all pages share
+     one look. */
+  --brand-bg: #1a2442;
+  --brand-pink: #ff95b4;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--brand-bg);
+}
+/* Wheel/arrow drives the view now — no scroll spacer needed. */
+.spacer {
+  display: none;
+}
+
+/* The visible frame stays put; its elements morph between hero and about. One
+   flat brand background on every view (no per-section colour swap any more). */
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--brand-bg);
+  font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --p: clamp(24px, 4.75vw, 84px);
+  --ease: cubic-bezier(0.65, 0.02, 0.2, 1);
+  --dur: 1s;
+  /* One spacing rhythm for the About view (heading↔bio / image↔tagline). */
+  --gap: clamp(18px, 2.4vh, 28px);
+  /* The About reveal: the paragraph fading in and the photo settling 16px share
+     this ONE timing — duration, easing and delay — so they are identical motions
+     by construction rather than two rules that happen to match. 0.10s → 0.99s. */
+  --reveal: 0.89s var(--ease) 0.1s;
+  /* The wordmark falling in and the cutout settling down are ONE motion: same window,
+     same curve. Shared from here so they can't drift apart. The cutout's settle is a
+     keyframe interval rather than its own animation, so --fall-dur is also baked into
+     introCutout's stop percentages — change one and you must redo the other (the
+     arithmetic is written out in the intro block). */
+  --fall-dur: 0.9s;
+  --fall-ease: var(--ease);
+  /* The portrait's height ÷ width (portrait.png is 1080 × 1048). Every size and crop
+     that depends on the photo's shape reads this, so swapping the photo means
+     changing this and the aspect-ratio on .stackPhoto / .contactPhoto. */
+  --photo-ar: 0.9704;
+  /* Contact pills: each one's fade + rise lasts --c-step, one after the other.
+     Arriving eases out (moves, then glides to rest); leaving is its mirror, easing in
+     (lifts off gently, then goes), so the exit is a true reverse of the entrance. */
+  --c-step: 0.7s;
+  --c-arrive-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --c-leave-ease: cubic-bezier(0.64, 0, 0.78, 0);
+  /* Contact: one compact group (name, tagline, portrait, pills) centred on screen.
+     Everything is placed from these values so the pieces stay together at any size.
+     On .stage because name, tagline and socials live outside .contact.
+       --cw     group width = the wordmark's width; the pill row spans it exactly
+       --cL     group left edge (centred)
+       --cnh    wordmark height
+       --cg1    wordmark → portrait   --cg2  portrait → pills   --c-gap  between pills
+       --c-rows height of the pill area under the portrait
+       --cT     group top: vertically centred, never closer than the gutter
+     `100%` inside --cT resolves where it is used (`top`), i.e. the stage height. The
+     portrait is capped by height so the whole group always fits the screen. */
+  --c-h: 60px;
+  --c-font: 29px;
+  --c-pad: 26px;
+  --c-icon: 27px;
+  --c-gap: 24px;
+  --c-seg-pad: 23px;
+  --c-zoom: 1.25;
+  --cw: min(1036px, 100vw - 2 * var(--p));
+  --cL: calc((100vw - var(--cw)) / 2);
+  --cnh: calc(var(--cw) * 0.1176);
+  --cg1: 40px;
+  --cg2: 40px;
+  --c-rows: var(--c-h);
+  --c-photo-w: min(196px, (100vh - 2 * var(--p) - var(--cnh) - var(--cg1) - var(--cg2) - var(--c-rows)) / var(--photo-ar));
+  --c-photo-h: calc(var(--c-photo-w) * var(--photo-ar));
+  --cH: calc(var(--cnh) + var(--cg1) + var(--c-photo-h) + var(--cg2) + var(--c-rows));
+  --cT: max(var(--p), (100% - var(--cH)) / 2);
+  --c-block-top: calc(var(--cT) + var(--cnh) + var(--cg1));
+  /* Socials pill top: in the row on desktop; below phone + email when stacked. */
+  --c-soc-off: 0px;
+  --c-soc-top: calc(var(--c-block-top) + var(--c-photo-h) + var(--cg2) + var(--c-soc-off));
+}
+
+/* ---------- Name ---------- */
+/* Rendered as a CSS-masked SVG (not <img>) so the fill can be tinted. */
+.name {
+  position: absolute;
+  top: var(--p);
+  left: var(--p);
+  z-index: 4;
+  aspect-ratio: 1352 / 159;
+  background-color: var(--brand-pink);
+  -webkit-mask: url(/mohib/name.svg) left center / contain no-repeat;
+  mask: url(/mohib/name.svg) left center / contain no-repeat;
+  /* Clickable (returns Home) — reset the <button> chrome. */
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transform: translateY(0);
+  transform-origin: left center;
+  transition: width var(--dur) var(--ease), top var(--dur) var(--ease),
+    left var(--dur) var(--ease), transform var(--dur) var(--ease),
+    background-color 0.5s var(--ease);
+}
+.stage[data-view="hero"] .name {
+  width: calc(100% - 2 * var(--p));
+}
+.stage[data-view="contact"] .name {
+  top: var(--cT);
+  left: var(--cL);
+  width: var(--cw);
+}
+.stage[data-view="about"] .name {
+  width: clamp(160px, 16vw, 240px);
+  /* Centre the wordmark on the buttons' centre line (buttons: top var(--p),
+     height 46 → centre var(--p)+23); translateY(-50%) handles the wordmark's height. */
+  top: calc(var(--p) + 23px);
+  transform: translateY(-50%);
+}
+
+/* ---------- Contact (top-right) ---------- */
+/* Sits top-right and morphs vertically between views. (The burger that used to share
+   this group went with the overlay menu.) */
+.actions {
+  position: absolute;
+  right: var(--p);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: top var(--dur) var(--ease), opacity 0.25s ease,
+    translate 0.45s var(--ease);
+}
+.stage[data-view="hero"] .actions {
+  top: calc(var(--p) + 13.5vw);
+}
+.stage[data-view="about"] .actions,
+.stage[data-view="contact"] .actions {
+  top: var(--p);
+}
+.stage[data-view="contact"] .actions {
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 10px;
+}
+/* Contact → Home: the button is hidden at the top, and Home wants it lower down.
+   Sliding it there would show it the whole way (it fades in long before the 1s slide
+   ends), so it jumps while invisible and then rises in, as it does in the intro, once
+   the wordmark and portrait have mostly settled. Contact → About needs none of this:
+   About uses the same top, so the button just fades back in place. */
+.stage[data-view="hero"][data-from="contact"] .actions {
+  transition: top 0s, opacity 0.45s ease calc(var(--c-step) + 0.6s),
+    translate 0.45s var(--ease) calc(var(--c-step) + 0.6s);
+}
+
+.contactBtn {
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #fff;
+  color: #141414;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 0 #fff;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.contactBtn:hover {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 4px #fff;
+}
+
+/* ---------- Photo (hero only) ---------- */
+/* Stuck to the bottom, grows upward. Height is capped to the room BELOW the name
+   (name aspect 0.1176 h/w) so it never touches the "Mohib Ali Altaf" SVG; pinned
+   left on wide desktop and drifting to centered as the viewport narrows (centered
+   at/below ~1000px). In About it simply drops away — the centered stack shows its
+   own portrait (.stackPhoto). */
+.photo {
+  position: absolute;
+  height: auto;
+  z-index: 2;
+  --name-h: calc((100vw - 2 * var(--p)) * 0.1176);
+  --avail: calc(100vh - var(--p) - var(--name-h) - 42px);
+  --pw: min(94vw, 720px, calc(var(--avail) / var(--photo-ar)));
+  /* Rough fallback (never seen — JS sets the exact value on mount): a small,
+     upper slot, so a first-frame race can't flash the full-size portrait. */
+  --about-transform: translateY(-28vh) scale(0.42);
+  --about-transform-settled: translateY(-28vh) scale(0.42);
+  --contact-transform: translateY(10vh) scale(0.36);
+  /* Never closer to the edge than the page gutter — on wide desktop it sits on
+     --p (aligned with the wordmark), and drifts to centred as it narrows. Pulled out
+     into a variable because the intro needs to measure from it (see --in-x1). */
+  --photo-left: max(
+    var(--p),
+    (100vw - var(--pw)) / 2 - min((100vw - var(--pw)) / 2, max(0px, 100vw - 1000px))
+  );
+  left: var(--photo-left);
+  /* Nudged 25px down so the bottom edge crops under the viewport. The intro pins the
+     cutout's bottom to whatever this crop line is (its lift is h·(1−s), which is
+     independent of the offset), so changing this number moves the whole intro with it —
+     nothing in the keyframes needs touching. */
+  top: calc(100% - var(--pw) * var(--photo-ar) + 25px);
+  width: var(--pw);
+  transform-origin: left top;
+  filter: drop-shadow(0 0 50px rgba(0, 0, 0, 0.2));
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.5s ease, transform var(--dur) var(--ease);
+}
+/* About: the SAME portrait shrinks and travels up to the slot above the
+   heading (JS measures both slots → --about-transform). It never fades; it
+   simply lands on top of the typewriter as the heading types. */
+.stage[data-view="about"] .photo {
+  transform: var(--about-transform);
+}
+.stage[data-view="contact"] .photo {
+  transform: var(--contact-transform);
+}
+/* The photo eases down by 16px about its own centre AS the bio fades in, driven by
+   the same --reveal timing — identical duration, easing and delay, so the two are
+   one motion rather than two that merely start together. */
+.stage[data-view="about"][data-phase="final"] .photo {
+  transform: var(--about-transform-settled);
+  transition: opacity 0.5s ease, transform var(--reveal);
+}
+
+/* ---------- Tagline ---------- */
+/* Masked SVG (see .name) so it can be tinted. */
+.tagline {
+  position: absolute;
+  right: var(--p);
+  /* Placed from the top (its bottom on the gutter) rather than with `bottom`, so it
+     can glide to Contact's top-based spot: top↔bottom can't transition. Height is
+     --tag-w × 357/735. */
+  --tag-w: clamp(280px, 44vw, 660px);
+  width: var(--tag-w);
+  top: calc(100% - var(--p) - var(--tag-w) * 0.4857);
+  z-index: 3;
+  aspect-ratio: 735 / 357;
+  background-color: var(--brand-pink);
+  -webkit-mask: url(/mohib/tagline.svg) right bottom / contain no-repeat;
+  mask: url(/mohib/tagline.svg) right bottom / contain no-repeat;
+  transition: width var(--dur) var(--ease), top var(--dur) var(--ease),
+    right var(--dur) var(--ease), background-color 0.5s var(--ease),
+    opacity 0.4s ease, transform 0.6s var(--ease);
+}
+.stage[data-view="hero"] .tagline {
+  --tag-w: clamp(280px, 44vw, 660px);
+}
+/* Small tagline: 200px max (desktop) scaling down to a 120px floor; mobile takes
+   it lower still (see the mobile block). Height follows the 735:357 ratio. */
+.stage[data-view="about"] .tagline,
+.stage[data-view="contact"] .tagline {
+  --tag-w: clamp(120px, 12vw, 200px);
+}
+/* Contact (desktop): right edge on the group's, centred beside the portrait. */
+.stage[data-view="contact"] .tagline {
+  right: var(--cL);
+  top: calc(var(--c-block-top) + (var(--c-photo-h) - var(--tag-w) * 0.4857) / 2);
+}
+
+/* ---------- Socials (About, bottom-left) ---------- */
+/* A white pill in the opposite corner from the tagline, on the same page gutter.
+   Sits outside .aboutStack so it holds the gutter rather than the centred column —
+   and so the stack's exit doesn't carry it off with the heading and paragraph.
+   Metrics match the Contact button (46px tall, fully rounded) so every pill on the
+   page is one family; the 17px side padding puts the icons the same distance from
+   the pill edge as Contact's label. */
+.socials {
+  position: absolute;
+  left: var(--p);
+  /* Bottom on the gutter, but set with `top` so it can travel into Contact's group. */
+  top: calc(100% - var(--p) - 46px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  border-radius: 999px;
+  /* The three icons are full-height segments butted against each other, with no padding
+     or gaps on the pill itself. `overflow: hidden` is what shapes them: the pill's own
+     radius clips the first and last segments into rounded ends, so the outer two take
+     the pill's silhouette while the middle stays square, with no per-segment corner
+     rules. Note there is deliberately NO background here — the white comes from the
+     segments (and the dividers) instead, so a hovered segment can go transparent and
+     let the page show through, exactly like Contact's hover. A background on the pill
+     would sit behind them and the cut-out would just reveal more white. */
+  overflow: hidden;
+  /* About only — it leaves downward with the tagline, on the tagline's exact timing. */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(100% + var(--p) + 24px));
+  transition: transform 0.6s var(--ease), opacity 0.45s ease 0.15s,
+    height var(--dur) var(--ease), top var(--dur) var(--ease), left var(--dur) var(--ease);
+}
+.stage[data-view="about"] .socials,
+.stage[data-view="contact"] .socials {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+/* On Contact the same pill travels into the group and grows to the contact pills'
+   height (icons scaled to match): first in the row on desktop, last in the stack on
+   tablet and phone. */
+.stage[data-view="contact"] .socials {
+  top: var(--c-soc-top);
+  left: var(--cL);
+  height: var(--c-h);
+}
+.stage[data-view="contact"] .socials a {
+  padding: 0 var(--c-seg-pad);
+}
+.stage[data-view="contact"] .socials svg {
+  scale: var(--c-zoom);
+}
+.socialItem {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+}
+/* One segment per icon, and the segments are what actually paint the pill white.
+   Hovering drops that one to transparent so the page shows through as a cut-out, with
+   the glyph going white to stay legible on it — the same swap Contact makes. Only the
+   hovered segment changes: the selector can never match more than the anchor under the
+   cursor. Same 0.2s ease as Contact. */
+.segs a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 18px;
+  color: #141414;
+  background: #fff;
+  box-shadow: inset 0 0 0 0 #fff;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease,
+    padding var(--dur) var(--ease);
+}
+.segs svg {
+  transition: scale var(--dur) var(--ease);
+}
+/* The outer two carry the pill's radius on their outer side. `overflow: hidden` above
+   would clip them to the same silhouette on its own, but the hover ring is drawn on the
+   segment's OWN border box — square corners there would leave the ring cut off at the
+   rounded ends, so each end segment needs the radius itself. */
+.socialItem:first-child a {
+  border-radius: 999px 0 0 999px;
+}
+.socialItem:last-child a {
+  border-radius: 0 999px 999px 0;
+}
+/* Transparent, white glyph, 2px white ring — Contact's hover at half its ring weight,
+   since a segment is a third of the pill's width. */
+.segs a:hover,
+.segs a:focus-visible {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+/* ---------- About content: one centered column (portrait → heading → bio) ----------
+   The SAME composition on every breakpoint — only sizes scale. The column is
+   centered in the viewport; the portrait and bio reserve their space from the start
+   (hidden), so the heading types in its final spot and nothing re-flows when they
+   fade in. */
+.aboutStack {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  padding: calc(var(--p) + 6vh) var(--p) calc(var(--p) + 7vh);
+  box-sizing: border-box;
+  text-align: center;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.8s var(--ease);
+}
+.stage[data-view="about"] .aboutStack {
+  opacity: 1;
+}
+
+/* Invisible twin at the top of the stack: reserves the exact landing slot for
+   the travelling portrait (.photo) so the heading types in its final spot and
+   nothing re-flows. aspect-ratio keeps the slot reserved even before the (never
+   shown) image loads. The visible portrait is .photo. */
+.stackPhoto {
+  width: min(clamp(150px, 19vw, 280px), 32vh);
+  height: auto;
+  aspect-ratio: 1080 / 1048;
+  visibility: hidden;
+  user-select: none;
+}
+
+.heading {
+  margin: 0;
+  /* Two-tone: "Crafting experiences across" white, the rest pink
+     (.headingAccent). */
+  color: #fff;
+  /* Wide enough that line 2 ("across pixels, light & words") never wraps to a
+     third line on desktop/tablet. */
+  width: min(92vw, 920px);
+  font-weight: 600;
+  font-size: clamp(28px, 4.4vw, 60px);
+  line-height: 1.1;
+  /* Extra-tight: kerning is disabled below (to stop the typewriter shake), which
+     leaves letter pairs untucked and reads looser than the rest of the page — this
+     compensates for that. */
+  letter-spacing: -0.04em;
+  text-align: center;
+  /* Honour the \n in HEADING (always ≥2 lines) but still wrap the long second
+     line further on very small screens. */
+  white-space: pre-wrap;
+  /* Each character's width is independent of its neighbours, so splitting the
+     text at the typewriter cursor never breaks a kerning pair → no shake. */
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "kern" 0, "liga" 0, "calt" 0;
+}
+/* As the bio finishes appearing the heading eases down 4% about its centre, on the
+   SAME --reveal timing as the portrait's 16px settle, so the two breathe in as one
+   motion. `scale` (not transform) so it can't disturb the typewriter's layout, which
+   also means nothing below it reflows. Keyed on phase alone, not view, so leaving
+   About keeps it small instead of springing back while the stack fades out; it
+   resets when the typewriter restarts from Home. */
+.heading {
+  transition: scale var(--reveal);
+}
+.stage[data-phase="final"] .heading {
+  scale: 0.96;
+}
+/* Pink tail of the heading (" pixels, light & language"). */
+.headingAccent {
+  color: var(--brand-pink);
+}
+/* The un-typed tail stays laid out but invisible, so the centered lines never
+   re-flow; the typewriter just reveals characters left-to-right. */
+.untyped {
+  color: transparent;
+}
+.bio {
+  margin: 0;
+  width: min(90vw, 640px);
+  font-weight: 600;
+  font-size: clamp(14px, 1.3vw, 18px);
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  /* Shared with the photo's settle — see --reveal on .stage. */
+  transition: opacity var(--reveal);
+}
+.stage[data-view="about"][data-phase="final"] .bio {
+  opacity: 1;
+}
+
+/* Divider between two segments. Full height and white, because the pill has no
+   background of its own any more — a 20px-tall divider would leave a 1px column of the
+   page showing above and below it. The visible grey line is drawn inside instead. */
+.sep {
+  position: relative;
+  width: 1px;
+  height: 100%;
+  background: #fff;
+}
+.sep::after {
+  content: "";
+  position: absolute;
+  /* 13px top and bottom of 46px leaves the 20px line the divider used to be. */
+  inset: 28% 0;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+/* ---------- Contact (third view) ----------
+   The portrait slot and the phone/email pills, under the wordmark. Desktop: portrait
+   on its own line, then email + phone right-aligned in one row whose left end is the
+   socials pill, so the row spans the wordmark's width. Tablet/phone: one left-aligned
+   column (see the media queries). Sizes from the design at 1440 / 800 / 375. */
+.contact {
+  position: absolute;
+  left: var(--cL);
+  top: var(--c-block-top);
+  width: var(--cw);
+  z-index: 4;
+  display: grid;
+  /* Empty flexible first column: pushes email + phone to the right end while the
+     portrait (spanning every column) still starts at the group's left edge. */
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: var(--c-gap);
+  row-gap: var(--cg2);
+  pointer-events: none;
+}
+.contact .contactPhoto {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.cEmail { grid-area: 2 / 2; }
+.cPhone { grid-area: 2 / 3; }
+.stage[data-view="contact"] .contact {
+  pointer-events: auto;
+}
+.contactPhoto {
+  width: var(--c-photo-w);
+  height: auto;
+  aspect-ratio: 1080 / 1048;
+  visibility: hidden;
+  user-select: none;
+}
+.cPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--c-h);
+  padding: 0 var(--c-pad) 0 calc(var(--c-pad) - 4px);
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #fff;
+  color: #141414;
+  font-size: var(--c-font);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 0 #fff;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+/* The value and "Copied" stacked in one cell: the pill is always as wide as the
+   value, and only the visible one swaps. */
+.cLabel {
+  display: grid;
+  text-align: left;
+}
+.cLabel > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.15s ease;
+}
+.cLabel > span:last-child,
+.cPill[data-copied] .cLabel > span:first-child {
+  opacity: 0;
+}
+.cPill[data-copied] .cLabel > span:last-child {
+  opacity: 1;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.cPill svg {
+  width: var(--c-icon);
+  height: var(--c-icon);
+  flex-shrink: 0;
+}
+.cPill:hover,
+.cPill:focus-visible {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+/* The pills arrive one at a time once the portrait is most of the way to its slot:
+   the email fades in and rises 16px, and only when it has landed does the phone do
+   the same. Leaving is the exact reverse: the phone sinks out, then the email. Each
+   step lasts --c-step and the next one waits exactly that long, so they never
+   overlap. Leaving starts at once rather than after the arrival's 0.55s lead, so it
+   plays while the portrait heads off. `translate` so a hover never fights it. */
+.contact > :not(.contactPhoto):not(.srOnly) {
+  opacity: 0;
+  translate: 0 16px;
+  transition: opacity var(--c-step) ease-in var(--c-out),
+    translate var(--c-step) var(--c-leave-ease) var(--c-out);
+}
+.stage[data-view="contact"] .contact > :not(.contactPhoto):not(.srOnly) {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity var(--c-step) ease-out var(--c-d),
+    translate var(--c-step) var(--c-arrive-ease) var(--c-d);
+}
+/* In: email (2nd child), then phone (3rd). Out: phone, then email. */
+.contact > :nth-child(2) { --c-d: 0.55s; --c-out: var(--c-step); }
+.contact > :nth-child(3) { --c-d: calc(0.55s + var(--c-step)); --c-out: 0s; }
+
+/* ---------- Leaving Contact (to About or Home): the arrival, played in reverse ----------
+   Arriving at Contact: portrait travels 0 → 1s, then email rises from 0.55s, then
+   phone (one --c-step each). Leaving is the mirror image, one step at a time:
+     1. the phone sinks out                        0 → 1 step   (--c-out)
+     2. the email sinks out                        1 → 2 steps  (--c-out)
+     3. the socials pill slides to its place       from 2 steps (About: bottom-left;
+        Home: down out of view)
+   The portrait, wordmark and tagline start after the phone's step, so the frame is
+   already on its way while the email leaves. About's heading and bio wait until the
+   socials pill has slid clear of them, so nothing ever sits over the bio text.
+   Placed after the About rules on purpose: same specificity as
+   [data-view="about"][data-phase="final"] .photo, and arriving from Contact is
+   already phase "final", so this has to win by coming later. */
+.stage[data-view="about"][data-from="contact"] .photo,
+.stage[data-view="hero"][data-from="contact"] .photo {
+  transition: opacity 0.5s ease, transform var(--dur) var(--ease) var(--c-step);
+}
+.stage[data-view="about"][data-from="contact"] .name,
+.stage[data-view="about"][data-from="contact"] .tagline,
+.stage[data-view="about"][data-from="contact"] .actions,
+.stage[data-view="hero"][data-from="contact"] .name,
+.stage[data-view="hero"][data-from="contact"] .tagline {
+  transition-delay: var(--c-step);
+}
+.stage[data-view="about"][data-from="contact"] .socials,
+.stage[data-view="about"][data-from="contact"] .socials a,
+.stage[data-view="about"][data-from="contact"] .socials svg,
+.stage[data-view="hero"][data-from="contact"] .socials,
+.stage[data-view="hero"][data-from="contact"] .socials a,
+.stage[data-view="hero"][data-from="contact"] .socials svg {
+  transition-delay: calc(2 * var(--c-step));
+}
+/* The heading and bio wait for the socials pill too, not just the email: the pill
+   starts its slide where the bio appears, and measured frame by frame it is still
+   over the bio's lines 0.3s into the slide and clear by 0.6s. So the text fades in
+   0.5s into the slide (1.9s at the default step) and starts at opacity 0, so the
+   two never visibly overlap. */
+.stage[data-view="about"][data-from="contact"] .aboutStack {
+  transition: opacity 0.5s ease calc(2 * var(--c-step) + 0.5s), transform 0.8s var(--ease);
+}
+
+/* ---------- Page-load intro (hero) ----------
+   The hero used to arrive fully formed. Now it introduces itself in four beats:
+
+     1. 0.30→2.80s  the cutout grows out of nothing at the bottom centre of the frame,
+                    slowly and gently, overshooting PAST its resting size
+     2. 2.80→3.70s  it settles down — back to its resting size and Y — in the very same
+        2.80→3.70s  window as the wordmark falling in from above the frame. One motion,
+                    two elements descending together (see --fall-dur / --fall-ease).
+     3. 3.70→4.30s  straight on, no pause, travelling left into its final place
+     4. 3.85→4.40s  the tagline, then Contact, rise and fade in last
+
+   It opens slow and finishes quick, and that's the beat budget rather than any one
+   curve: 2.5s → 0.9s → 0.6s, each beat given less time than the one before, so the
+   cadence tightens as it goes. Beat 1 carries 63% of the sequence on its own. Retiming
+   it means choosing new per-beat durations and recomputing the stop percentages below —
+   they are NOT free proportions once the beats stop being scaled by a shared factor.
+
+   ── Keeping the bottom out of sight, and anchoring the sweep (the fiddly part) ──
+   .photo owns `transform` for the About morph, and `transform-origin: left top`
+   along with it, so the intro can touch neither: it runs on the independent
+   `translate` + `scale` properties instead. Two things have to hold as it scales.
+
+   The cutout's bottom edge must never come into view. It is cropped by the frame at rest
+   (the offset in `top`) and has to stay cropped at every size for the whole intro —
+   otherwise it reads as a small figure hovering above the bottom edge with a gap beneath
+   it. A top-left origin grows the box downward, so the translate has to lift it by
+   exactly the height it gains:
+
+       ty = h · (1 − s)
+
+   The horizontal needs no such formula. Interpolating tx linearly between a point at
+   50vw (s=0) and the centred position (s=P) keeps the box's own centre on 50vw at every
+   frame for free: centre = L + tx + s·(w/2) is linear in s and equals 50vw at both ends,
+   so it equals 50vw throughout. No explicit −s·(w/2) term needed.
+
+   ty is linear in s too, so interpolating translate and scale together across one
+   keyframe interval — same easing, by construction — holds the bottom exactly on the
+   crop line while it grows. ty = h · (1 − s) is the same relation through beat 2's
+   shrink, so the bottom stays pinned there too: it never moves once, across all three
+   beats. No transform-origin change, no wrapper element, morph untouched.
+
+   ── Why the stop percentages look arbitrary ──
+   Beat 2 has to occupy exactly the wordmark's window, but it's a keyframe interval
+   inside one animation (all three beats drive translate/scale, so they can't be split
+   into separate animations). Its duration is therefore a percentage of the whole:
+
+       beat 1  2.50s        0        → 62.5%
+       beat 2  0.90s        62.5%    → 85%       ← must equal --fall-dur
+       beat 3  0.60s        85%      → 100%
+       total   4.00s
+
+   So the percentages encode the durations. Changing --fall-dur means recomputing them.
+
+   ── Three mechanics to preserve ──
+   • `backwards` fill, never `both` — holds each element in its opening state through
+     its delay (so nothing flashes on the first painted frame) and hands the property
+     back to the cascade the moment it ends. `both` would pin .photo/.tagline/.actions
+     at their end values forever, overriding the view-change transitions.
+   • `translate`/`scale` only, never `transform` — .photo, .tagline and .name all
+     reserve `transform` for their view morphs, which is why the intro uses
+     `translate`/`scale` instead. Keep `transform` out
+     of these keyframes: in one rule the minifier folds them together.
+   • These are animations, not state transitions, so they play once on mount and are
+     never re-armed. Coming back Home from About doesn't replay the intro. */
+.photo {
+  /* Beat 1 overshoots to this scale, so the raised cutout reads as bigger than the one
+     that finally settles on the left. */
+  --in-peak: 1.15;
+  /* Beat 1 start — a zero-size point at the bottom centre of the frame. The y is h·(1−s)
+     at s=0, i.e. a full height of lift, which puts the (zero-height) box's bottom exactly
+     on the crop line. */
+  --in-x0: calc(50vw - var(--photo-left));
+  --in-y0: calc(var(--pw) * var(--photo-ar));
+  /* Beat 1 end — centred at the peak scale, lifted by h·(1−P): the height it gained
+     over its resting size, so its bottom is still on the same crop line. */
+  --in-xp: calc((100vw - var(--in-peak) * var(--pw)) / 2 - var(--photo-left));
+  --in-yp: calc(var(--pw) * var(--photo-ar) - var(--in-peak) * var(--pw) * var(--photo-ar));
+  /* Beat 2 end — resting size, still centred, y back to 0 (h·(1−1) = no lift needed).
+     Beat 3 then carries it to 0 0. */
+  --in-xc: calc((100vw - var(--pw)) / 2 - var(--photo-left));
+
+  /* Beats 2 and 3 take their curve from here — and because --fall-ease is what the
+     wordmark falls on, beat 2 matches it by construction rather than by coincidence. */
+  animation: introCutout 4s var(--fall-ease) 0.3s backwards;
+}
+.name {
+  /* Same window and curve as the cutout's settle — the two descend as one. */
+  animation: introDrop var(--fall-dur) var(--fall-ease) 2.8s backwards;
+}
+.tagline {
+  --intro-y: 24px;
+  animation: introRise 0.5s var(--ease) 3.85s backwards;
+}
+.actions {
+  --intro-y: 10px;
+  animation: introRise 0.45s var(--ease) 3.95s backwards;
+}
+
+@keyframes introCutout {
+  /* Beat 1 — grows out of nothing at the bottom centre, slowly and gently.
+     Only beat 1 needs its own curve: --ease (which beats 2 and 3 use, off the
+     shorthand) holds still and then snaps, which is right for something travelling
+     into place but reads as a lurch on a slow emergence. This one is near-steady with
+     soft ends, so the cutout grows at a single unhurried pace and arrives gently.
+
+     The literal is NOT a var() on purpose. `animation-timing-function` inside a
+     keyframe silently ignores var() — the declaration is dropped and the interval
+     falls back to the animation's own curve, with no warning anywhere. Referencing a
+     custom property here looks tidier and quietly makes this beat linear. */
+  0% {
+    scale: 0;
+    translate: var(--in-x0) var(--in-y0);
+    animation-timing-function: cubic-bezier(0.5, 0.02, 0.5, 0.92);
+  }
+  /* Peak — centred, bigger than its resting size, bottom still cropped by the frame.
+     Beat 2 starts here and settles down as the wordmark falls, on the shared curve. */
+  62.5% {
+    scale: var(--in-peak);
+    translate: var(--in-xp) var(--in-yp);
+  }
+  /* Beat 2 end — resting size, still centred. Beat 3 carries straight on. */
+  85% {
+    scale: 1;
+    translate: var(--in-xc) 0;
+  }
+  /* Beat 3 — into place. */
+  100% {
+    scale: 1;
+    translate: 0 0;
+  }
+}
+/* The overshoot only has room where the cutout is small relative to the frame. Below
+   ~1100px --pw runs up to 94vw, so 1.15 pushes the cutout's edges — and its white
+   outline — outside .stage, which clips them: measured 16px proud on each side at
+   390px wide. The safe ratio is (100vw − margin) / --pw, but calc() can't divide a
+   length by a length to produce a number, so it's capped per breakpoint instead. 1.04
+   against a 94vw cutout leaves ~1.1% of the viewport clear on each side at every width,
+   so it can never clip — subtle, but a near-full-width cutout has no more room. */
+@media (max-width: 1100px) {
+  .photo {
+    --in-peak: 1.04;
+  }
+
+}
+/* Retire the intro once Home has been left even once. The intro drives translate/scale,
+   which COMPOSE with the `transform` the view morphs use — so an intro still in flight
+   when the visitor scrolls drags the morph off its mark (measured: the portrait landing
+   299px right, 211px low and 93px undersized on a scroll taken mid-grow). data-intro is
+   a one-way latch in page.tsx, so this can't re-arm and replay the intro on the way back
+   Home — which is why it's a latch and not just :not([data-view="hero"]). */
+.stage[data-intro="done"] .name,
+.stage[data-intro="done"] .photo,
+.stage[data-intro="done"] .tagline,
+.stage[data-intro="done"] .actions {
+  animation: none;
+}
+
+/* The wordmark drops in from above the frame — its own height plus the top gutter, so
+   it starts genuinely off-screen (.stage clips it) and needs no fade to hide it. */
+@keyframes introDrop {
+  from {
+    translate: 0 calc(-100% - var(--p));
+  }
+  to {
+    translate: 0 0;
+  }
+}
+/* One keyframe for the two that just rise, with per-element travel via --intro-y —
+   the tagline moves further than the chrome, since bigger things need more distance
+   to read as moving. */
+@keyframes introRise {
+  from {
+    opacity: 0;
+    translate: 0 var(--intro-y, 32px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes introFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Reduced motion: same reveal, no travel and no stagger — one plain fade. Replacing
+   the whole shorthand also drops the wordmark's clip-path wipe. */
+@media (prefers-reduced-motion: reduce) {
+  .name,
+  .photo,
+  .tagline,
+  .actions {
+    animation: introFadeIn 0.4s ease backwards;
+  }
+
+}
+
+/* ---------- Contact, stacked (tablet and narrow desktop) ----------
+   The one-row layout needs ~1040px of group width, so up to 1200px the pills stack
+   under the portrait instead, with the tagline top-aligned beside it. */
+@media (max-width: 1200px) {
+  .stage {
+    --cw: 83vw;
+    --cg1: 15px;
+    --cg2: 17px;
+    --c-gap: 15px;
+    --c-rows: calc(3 * var(--c-h) + 2 * var(--c-gap));
+    --c-photo-w: min(260px, (100vh - 2 * var(--p) - var(--cnh) - var(--cg1) - var(--cg2) - var(--c-rows)) / var(--photo-ar));
+    --c-soc-off: calc(2 * (var(--c-h) + var(--c-gap)));
+  }
+  .contact {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--c-gap);
+  }
+  .contact .contactPhoto {
+    margin-bottom: calc(var(--cg2) - var(--c-gap));
+  }
+  .cEmail,
+  .cPhone { grid-area: auto; }
+  .stage[data-view="contact"] .tagline {
+    --tag-w: min(28vw, 222px);
+    top: var(--c-block-top);
+  }
+}
+
+/* ---------- Mobile: stack, no morph ---------- */
+/* ---------- Tablet portrait ---------- */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .stage[data-view="hero"] .tagline {
+    --tag-w: min(46vw, 380px);
+  }
+
+}
+
+/* ---------- Mobile (portrait): keep the hero composition, just scaled ---------- */
+@media (max-width: 760px) {
+  .root { height: 100vh; height: 100dvh; overflow: hidden; }
+  .spacer { display: none; }
+
+  /* The Contact button is hidden on phones; a swipe up from About reaches Contact. */
+  .actions { display: none; }
+
+  /* Hero cutout sits dead centre on a phone. The base `left` centres it below ~1000px
+     but floors at the page gutter — and here the cutout is nearly the full width, so the
+     centred position (~11px at 365px wide) is CLOSER to the edge than the gutter (24px).
+     The floor therefore won and shunted it right, cropping it off the screen. Drop the
+     floor and just centre. The intro's start/peak positions are all derived from
+     --photo-left, so they follow this automatically. */
+  .photo {
+    --photo-left: calc((100vw - var(--pw)) / 2);
+  }
+
+  .stage[data-view="hero"] .name { width: calc(100% - 2 * var(--p)); }
+  /* Wordmark always fills the width on mobile (like Hero); Contact stacks below it
+     rather than sitting beside it. */
+  .stage[data-view="about"] .name {
+    top: var(--p);
+    transform: translateY(0);
+    width: calc(100% - 2 * var(--p));
+  }
+
+  /* About: same centered column, just smaller type. */
+  .stage[data-view="about"] .heading { font-size: clamp(19px, 5.6vw, 28px); }
+  .stage[data-view="about"] .bio { font-size: clamp(12px, 3.3vw, 14px); }
+  /* Slightly smaller tagline in About so nothing collides in the corners. Bottoms
+     out at 96px; the 120px cap meets the base rule's floor at the 760/761
+     breakpoint so there's no jump. */
+  .stage[data-view="about"] .tagline { --tag-w: clamp(96px, 24vw, 120px); }
+
+  /* Contact moves to the left, under the name. */
+  .actions { left: var(--p); right: auto; }
+  .stage[data-view="hero"] .actions { top: calc(var(--p) + 20vw); }
+  /* Contact sits on the LEFT, below the full-width wordmark (~11.8vw tall). */
+  .stage[data-view="about"] .actions { left: var(--p); right: auto; top: calc(var(--p) + 13vw); }
+
+  /* Contact used to be hidden here and shown in the menu header instead. With the
+     menu gone that was its only route on mobile, so it now stays in the stage. */
+
+  /* Tagline moves up, below the wordmark, right-aligned to the screen. */
+  .stage[data-view="hero"] .tagline {
+    top: calc(var(--p) + 20vw);
+    right: var(--p);
+    --tag-w: min(52vw, 210px);
+  }
+  /* Contact: tucked right under the wordmark, then the portrait under it. */
+  .stage[data-view="contact"] .tagline {
+    top: calc(var(--cT) + var(--cnh) + 11px);
+    right: var(--p);
+    --tag-w: var(--c-tag-w);
+  }
+
+  /* Narrower segments so the pill clears the tagline in the opposite corner. */
+  .socials a { padding: 0 14px; }
+
+  /* Contact: full-width group with the tagline between wordmark and portrait
+     (--cg1 spans wordmark → tagline → portrait), smaller pills. */
+  .stage {
+    --c-h: 53px;
+    --c-font: min(22px, 5.75vw);
+    --c-pad: 18px;
+    --c-icon: 22px;
+    --c-gap: 11px;
+    --c-seg-pad: 14px;
+    --c-zoom: 1;
+    --cw: calc(100vw - 2 * var(--p));
+    --c-tag-w: min(59vw, 222px);
+    --cg1: calc(11px + var(--c-tag-w) * 0.4857 + 12px);
+    --cg2: 14px;
+    --c-photo-w: min(69vw, 260px, (100vh - 2 * var(--p) - var(--cnh) - var(--cg1) - var(--cg2) - var(--c-rows)) / var(--photo-ar));
+  }
+  .cPill { gap: 10px; }
+
+}

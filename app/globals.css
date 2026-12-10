@@ -55,6 +55,11 @@ body {
   font-family: var(--font-inter), "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  /* Tighter tracking site-wide: Inter's default spacing reads loose at these
+     sizes, so pull the letters and the word gaps in a little. Inherited by every
+     page; individual rules can still override. */
+  letter-spacing: -0.025em;
+  word-spacing: -0.05em;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 

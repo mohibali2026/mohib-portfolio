@@ -531,7 +531,10 @@
 }
 .cEmail { grid-area: 2 / 2; }
 .cPhone { grid-area: 2 / 3; }
-.stage[data-view="contact"] .contact {
+/* Only the pills take clicks. The container itself stays click-through: its empty
+   first column (and, when stacked, its full width) lies over the socials pill,
+   which lives outside .contact and must stay clickable. */
+.stage[data-view="contact"] .contact .cPill {
   pointer-events: auto;
 }
 .contactPhoto {
